@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import worker from '../src/worker.js';
@@ -10,6 +11,55 @@ const valid = { title: 'Przykładowe zgłoszenie', service: 'polaris-claims', st
 const request = (path, options) => new Request(`https://tasks.e-steuer.cloud${path}`, options);
 const post = (body, extra = {}) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
 const put = (body, extra = {}) => ({ ...post(body, extra), method: 'PUT' });
+
+test('nowe statusy działają w zapisie, formularzu, widokach, Markdown i filtrach', async () => {
+  const DB = openDB();
+  try {
+    for (const [status, label] of [['code_review', 'Code Review'], ['testing', 'Testy'], ['rejected', 'Odrzucone']]) {
+      const saved = await worker.fetch(request('/api/tasks/agent1', put({ ...valid, status })), { DB });
+      assert.equal(saved.status, 200);
+      assert.equal((await saved.json()).status, status);
+      const form = await (await worker.fetch(request('/tasks/agent1/edit'), { DB })).text();
+      assert.ok(form.includes(`<option value="${status}" selected>${label}</option>`));
+      const detail = await (await worker.fetch(request('/tasks/agent1'), { DB })).text();
+      assert.ok(detail.includes(`status-${status}">${label}`));
+      const list = await (await worker.fetch(request(`/api/tasks?status=${status}`), { DB })).json();
+      assert.equal(list.total, 1);
+      assert.equal(list.tasks[0].id, 'agent1');
+      const markup = await (await worker.fetch(request(`/tasks?status=${status}`), { DB })).text();
+      assert.ok(markup.includes(`<option value="${status}" selected>${label}</option>`));
+      const md = await (await worker.fetch(request('/api/tasks/agent1.md'), { DB })).text();
+      assert.ok(md.includes(`Status: ${status}`));
+      const posted = await worker.fetch(request('/tasks/agent1/edit', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...valid, status }) }), { DB });
+      assert.equal(posted.status, 303);
+    }
+  } finally { DB.close(); }
+});
+
+test('migracja istniejącej bazy zachowuje dane i najwyższy przydzielony numer', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'minion-statuses-'));
+  let DB;
+  try {
+    const file = join(directory, 'tasks.sqlite');
+    const legacy = new DatabaseSync(file);
+    legacy.exec(readFileSync(new URL('../migrations/0001_tasks.sql', import.meta.url), 'utf8'));
+    legacy.exec("CREATE TABLE local_migrations (name TEXT PRIMARY KEY); INSERT INTO local_migrations VALUES ('0001_tasks.sql')");
+    legacy.exec("UPDATE tasks SET title = 'Istniejące zgłoszenie', status = 'in_progress' WHERE number = 1");
+    legacy.exec("INSERT INTO tasks (number, title, story, acceptance, service, priority) SELECT 20, title, story, acceptance, service, priority FROM tasks WHERE number = 1; DELETE FROM tasks WHERE number = 20");
+    const before = { ...legacy.prepare('SELECT * FROM tasks WHERE number = 1').get() };
+    legacy.close();
+    DB = openDB(file);
+    assert.deepEqual({ ...await DB.prepare('SELECT * FROM tasks WHERE number = 1').first() }, before);
+    assert.equal((await (await worker.fetch(request('/api/tasks'), { DB })).json()).total, 1);
+    const updated = await worker.fetch(request('/api/tasks/agent1', put({ ...valid, status: 'rejected' })), { DB });
+    assert.equal(updated.status, 200);
+    const created = await (await worker.fetch(request('/api/tasks', post(valid)), { DB })).json();
+    assert.equal(created.id, 'agent21');
+    DB.close();
+    DB = openDB(file);
+    assert.equal((await (await worker.fetch(request('/api/tasks/agent1'), { DB })).json()).status, 'rejected');
+  } finally { DB?.close(); rmSync(directory, { recursive: true, force: true }); }
+});
 
 test('US-01 jest dostępne jako HTML, JSON i Markdown, bez wykonywania JS', async () => {
   const DB = openDB();

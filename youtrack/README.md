@@ -60,7 +60,9 @@ zwiększając `offset` o `limit`. Maksymalny `limit` to 100, domyślny 50.
 Lista jest uporządkowana od najnowszego zgłoszenia. Parametr `q` filtruje wyniki.
 
 Obiekt zadania zawiera: `id`, `number`, `title`, `story`, `acceptance`, `service`,
-`priority`, `status`, `createdAt` i `path`. Statusy to `open`, `in_progress`, `done`;
+`priority`, `status`, `createdAt` i `path`. Statusy to `open` (Otwarte),
+`in_progress` (W realizacji), `code_review` (Code Review), `testing` (Testy),
+`done` (Zamknięte), `rejected` (Odrzucone);
 priorytety: `low`, `normal`, `high`. Daty w API są zapisane w UTC, interfejs pokazuje
 datę dla strefy Europe/Warsaw.
 
@@ -81,7 +83,7 @@ Odpowiedź: `201`, pełny obiekt i nagłówek `Location: /tasks/agentN`.
 
 Edycja przez API: `PUT /api/tasks/agent1` z `Content-Type: application/json`.
 Wyślij komplet pól jak przy tworzeniu; dodatkowo możesz podać `status`:
-`open`, `in_progress` lub `done`. Pominięcie statusu zachowuje jego obecną wartość.
+`open`, `in_progress`, `code_review`, `testing`, `done` lub `rejected`. Pominięcie statusu zachowuje jego obecną wartość.
 Odpowiedź: `200`, zaktualizowany obiekt i nagłówek `Location`.
 ID, numer i data utworzenia pozostają niezmienne; pola te przesłane w JSON są ignorowane.
 Błędna edycja nie zmienia danych. Nowa treść jest od razu dostępna w HTML,

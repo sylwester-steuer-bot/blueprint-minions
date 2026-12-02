@@ -1,5 +1,5 @@
 export const priorities = { low: 'Niski', normal: 'Normalny', high: 'Wysoki' };
-export const statuses = { open: 'Otwarte', in_progress: 'W realizacji', done: 'Zamknięte' };
+export const statuses = { open: 'Otwarte', in_progress: 'W realizacji', code_review: 'Code Review', testing: 'Testy', done: 'Zamknięte', rejected: 'Odrzucone' };
 
 export function taskDTO(row) {
   return { id: `agent${row.number}`, number: row.number, title: row.title, story: row.story,
