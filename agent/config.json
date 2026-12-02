@@ -1,0 +1,11 @@
+{
+  "repository": "sylwester-steuer-bot/blueprint-minions",
+  "baseBranch": "main",
+  "sourceRoot": "formularz/public/",
+  "maxAttempts": 2,
+  "checks": [
+    { "name": "Składnia JavaScript", "command": ["node", "--check", "formularz/public/app.js"] },
+    { "name": "Budowanie aplikacji", "command": ["node", "formularz/scripts/build.mjs"] }
+  ],
+  "visualCheck": null
+}

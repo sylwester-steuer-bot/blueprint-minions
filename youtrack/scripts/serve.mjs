@@ -4,10 +4,15 @@ import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from '../src/worker.js';
 import { openDB } from './local-db.mjs';
+import { createLocalMinion } from '../../agent/src/local.js';
+
+try { process.loadEnvFile(fileURLToPath(new URL('../../agent/.env', import.meta.url))); }
+catch (error) { if (error.code !== 'ENOENT') throw error; }
 
 const local = new URL('../.local/', import.meta.url);
 await mkdir(local, { recursive: true });
 const DB = openDB(process.argv.includes('--memory') ? ':memory:' : fileURLToPath(new URL('tasks.sqlite', local)));
+const MINION = await createLocalMinion(DB);
 const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
 const port = Number(process.env.PORT || 4180);
 const origin = `http://127.0.0.1:${port}`;
@@ -24,7 +29,7 @@ const server = createServer(async (req, res) => {
     const hasBody = !['GET', 'HEAD'].includes(req.method);
     const request = new Request(new URL(req.url, origin), { method: req.method, headers: req.headers,
       ...(hasBody ? { body: req, duplex: 'half' } : {}) });
-    const response = await worker.fetch(request, { DB, ASSETS });
+    const response = await worker.fetch(request, { DB, ASSETS, MINION, MINION_CONFIG: MINION.config, MINION_OPERATOR_TOKEN: process.env.MINION_OPERATOR_TOKEN });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await response.arrayBuffer()));
   } catch (error) {
@@ -33,4 +38,4 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, '127.0.0.1', () => console.log(`Local: ${origin}/tasks\nUS-01: ${origin}/tasks/agent1`));
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => { DB.close(); process.exit(0); }));
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(async () => { await MINION.idle(); DB.close(); process.exit(0); }));

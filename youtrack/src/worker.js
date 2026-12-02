@@ -1,5 +1,7 @@
 import { findTask, insertTask, listTasks, markdown, statuses, updateTask, validateTask } from './tasks.js';
 import { detailView, errorView, listView, newView } from './views.js';
+import { activeRun, latestRun, readRepairInput, startRepair } from './minion.js';
+import { repairView } from './minion-views.js';
 
 const security = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -21,12 +23,29 @@ export default {
       if (path.startsWith('/assets/') && read) return env.ASSETS.fetch(request);
       if (path === '/' && read) return redirect('/tasks');
       if (path === '/tasks/new' && read) return html(newView());
+      const repair = path.match(/^\/(api\/)?tasks\/(agent[1-9]\d{0,14})\/repair$/);
+      const runs = path.match(/^\/api\/tasks\/(agent[1-9]\d{0,14})\/runs$/);
+      if (repair || runs) {
+        const task = await findTask(env.DB, repair ? repair[2] : runs[1]);
+        if (!task) return fail(api, 404, 'Nie znaleziono zgłoszenia.');
+        if (runs && read) return json({ run: await latestRun(env.DB, task.number) });
+        if (repair && read && !api) return html(repairView(task, { config: env.MINION_CONFIG, connected: Boolean(env.MINION) }));
+        if (!repair || request.method !== 'POST') return new Response(null, { status: 405, headers: { ...security, Allow: runs ? 'GET, HEAD' : api ? 'POST' : 'GET, HEAD, POST' } });
+        if ((request.headers.has('Origin') && request.headers.get('Origin') !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') return fail(api, 403, 'Niedozwolone źródło żądania.');
+        let input;
+        try { input = await readRepairInput(request, api); }
+        catch { return fail(api, 400, 'Niepoprawne dane naprawy.'); }
+        const result = await startRepair(task, input, env);
+        if (result.error) return api ? json({ error: result.error }, result.status) : html(repairView(task, { config: env.MINION_CONFIG, values: input, error: result.error, connected: Boolean(env.MINION) }), result.status);
+        return api ? json({ runId: result.id, path: task.path }, 202) : redirect(task.path);
+      }
       const edit = path.match(/^\/tasks\/(agent[1-9]\d{0,14})\/edit$/);
       const apiEdit = request.method === 'PUT' && path.match(/^\/api\/tasks\/(agent[1-9]\d{0,14})$/);
       let existing;
       if (edit || apiEdit) {
         existing = await findTask(env.DB, (edit || apiEdit)[1]);
         if (!existing) return fail(api, 404, 'Nie znaleziono zgłoszenia.');
+        if (!read && await activeRun(env.DB, existing.number)) return fail(api, 409, 'Edycja jest zablokowana na czas aktywnej naprawy AI.');
         if (read) return html(newView(existing, {}, existing));
         if (edit && request.method !== 'POST') return new Response(null, { status: 405, headers: { ...security, Allow: 'GET, HEAD, POST' } });
       }
@@ -80,7 +99,7 @@ export default {
         const task = await findTask(env.DB, match[2]);
         if (!task) return fail(api, 404, 'Nie znaleziono zgłoszenia.');
         if (match[3]) return new Response(markdown(task), { headers: { ...security, 'Content-Type': 'text/markdown; charset=utf-8' } });
-        return api ? json(task) : html(detailView(task));
+        return api ? json(task) : html(detailView(task, await latestRun(env.DB, task.number)));
       }
       return fail(api, 404, 'Nie znaleziono strony.');
     } catch (error) {

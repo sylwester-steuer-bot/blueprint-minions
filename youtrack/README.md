@@ -6,6 +6,11 @@ Nazwa katalogu `youtrack` jest umowna: to własna aplikacja, bez integracji z pr
 Portal opublikowany: https://tasks.e-steuer.cloud/tasks.
 US-01: https://tasks.e-steuer.cloud/tasks/agent1.
 
+Lokalna wersja kodu zawiera również integrację **Napraw z AI** opisaną w
+[agent/README.md](../agent/README.md). Ta funkcja nie jest jeszcze wdrożona
+na Cloudflare. Lokalny serwer ładuje konfigurację z `agent/.env` i dodaje
+tabelę przebiegów przez migrację `0003_minion_runs.sql`.
+
 ## Uruchomienie lokalne
 
 Wymagany Node.js 22.13+ (zalecany 24). Bez instalowania zależności:
