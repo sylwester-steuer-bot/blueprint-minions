@@ -9,6 +9,7 @@ import { openDB } from '../scripts/local-db.mjs';
 const valid = { title: 'Przykładowe zgłoszenie', service: 'polaris-claims', story: 'Jako agent chcę utworzyć zgłoszenie, aby rozpocząć pracę.', acceptance: 'Zgłoszenie jest zapisane i ma własny adres.', priority: 'normal' };
 const request = (path, options) => new Request(`https://tasks.e-steuer.cloud${path}`, options);
 const post = (body, extra = {}) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
+const put = (body, extra = {}) => ({ ...post(body, extra), method: 'PUT' });
 
 test('US-01 jest dostępne jako HTML, JSON i Markdown, bez wykonywania JS', async () => {
   const DB = openDB();
@@ -95,11 +96,94 @@ test('zapis przetrwa ponowne otwarcie bazy, a seed się nie duplikuje', async ()
     const file = join(directory, 'tasks.sqlite');
     DB = openDB(file);
     await worker.fetch(request('/api/tasks', post(valid)), { DB });
+    await worker.fetch(request('/api/tasks/agent2', put({ ...valid, title: 'Trwale zmieniony tytuł', status: 'done' })), { DB });
     DB.close();
     DB = openDB(file);
     const result = await (await worker.fetch(request('/api/tasks'), { DB })).json();
     assert.equal(result.total, 2);
     assert.equal(result.tasks[0].id, 'agent2');
-    assert.equal(result.tasks[0].title, valid.title);
+    assert.equal(result.tasks[0].title, 'Trwale zmieniony tytuł');
+    assert.equal(result.tasks[0].status, 'done');
   } finally { DB?.close(); rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('edycja aktualizuje istniejący rekord, odczyty i filtry; zachowuje ID, datę i numerację', async () => {
+  const DB = openDB();
+  try {
+    const before = await (await worker.fetch(request('/api/tasks/agent1'), { DB })).json();
+    const updated = { ...valid, title: 'Zaktualizowane zgłoszenie', status: 'in_progress', priority: 'high', service: 'nowy-serwis', id: 'agent999', number: 999, createdAt: '2000-01-01' };
+    const response = await worker.fetch(request('/api/tasks/agent1', put(updated)), { DB });
+    assert.equal(response.status, 200);
+    const task = await response.json();
+    assert.equal(task.id, before.id);
+    assert.equal(task.number, before.number);
+    assert.equal(task.createdAt, before.createdAt);
+    assert.equal(task.title, updated.title);
+    assert.equal(task.priority, 'high');
+    assert.equal(task.service, 'nowy-serwis');
+    const html = await (await worker.fetch(request('/tasks/agent1'), { DB })).text();
+    assert.match(html, /Zaktualizowane zgłoszenie/);
+    assert.match(html, /W realizacji/);
+    assert.match(html, /href="\/tasks\/agent1\/edit"/);
+    const md = await (await worker.fetch(request('/api/tasks/agent1.md'), { DB })).text();
+    assert.match(md, /Status: in_progress/);
+    const filtered = await (await worker.fetch(request('/api/tasks?status=in_progress&q=nowy-serwis'), { DB })).json();
+    assert.equal(filtered.total, 1);
+    await worker.fetch(request('/api/tasks/agent1', put(valid)), { DB });
+    const again = await (await worker.fetch(request('/api/tasks/agent1'), { DB })).json();
+    assert.equal(again.status, 'in_progress', 'pominięcie statusu w API zachowuje obecny');
+    const created = await (await worker.fetch(request('/api/tasks', post(valid)), { DB })).json();
+    assert.equal(created.id, 'agent2', 'edycja nie zużywa kolejnego numeru');
+  } finally { DB.close(); }
+});
+
+test('formularz edycji wypełnia dane, zapisuje zmiany i pozwala anulować bez zapisu', async () => {
+  const DB = openDB();
+  try {
+    const form = await worker.fetch(request('/tasks/agent1/edit'), { DB });
+    assert.equal(form.status, 200);
+    const markup = await form.text();
+    assert.match(markup, /action="\/tasks\/agent1\/edit"/);
+    assert.match(markup, /value="US-01:/);
+    assert.match(markup, /<option value="open" selected>/);
+    assert.match(markup, /href="\/tasks\/agent1">Anuluj/);
+    const updated = { ...valid, title: '<script>zmieniony tytuł</script>', status: 'done' };
+    const response = await worker.fetch(request('/tasks/agent1/edit', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://tasks.e-steuer.cloud' }, body: new URLSearchParams(updated) }), { DB });
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('Location'), '/tasks/agent1');
+    const saved = await (await worker.fetch(request('/api/tasks/agent1'), { DB })).json();
+    assert.equal(saved.title, updated.title);
+    assert.equal(saved.status, 'done');
+    const after = await (await worker.fetch(request('/tasks/agent1/edit'), { DB })).text();
+    assert.match(after, /&lt;script&gt;zmieniony tytuł&lt;\/script&gt;/);
+    assert.ok(!after.includes('<script>'));
+    assert.match(after, /<option value="done" selected>/);
+  } finally { DB.close(); }
+});
+
+test('niepoprawna edycja i obce źródło nie zmieniają danych; nie tworzymy brakujących ID', async () => {
+  const DB = openDB();
+  try {
+    const before = await (await worker.fetch(request('/api/tasks/agent1'), { DB })).json();
+    for (const [path, options, expected] of [
+      ['/api/tasks/agent1', put({ ...valid, title: ' ' }), 422],
+      ['/api/tasks/agent1', put({ ...valid, status: 'invalid' }), 422],
+      ['/api/tasks/agent1', put({ ...valid, status: ['done'] }), 422],
+      ['/api/tasks/agent1', put(valid, { Origin: 'https://other.example' }), 403],
+      ['/api/tasks/agent1', put({ ...valid, story: 'x'.repeat(70000) }), 413],
+      ['/api/tasks/agent999', put(valid), 404],
+      ['/tasks/agent999/edit', {}, 404],
+      ['/tasks/agent1/edit', { method: 'DELETE' }, 405]
+    ]) assert.equal((await worker.fetch(request(path, options), { DB })).status, expected, path);
+    const invalid = await worker.fetch(request('/tasks/agent1/edit', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...valid, story: 'za krótko', status: 'done' }) }), { DB });
+    assert.equal(invalid.status, 422);
+    const markup = await invalid.text();
+    assert.match(markup, /za krótko/);
+    assert.match(markup, /Zapisz zmiany/);
+    assert.match(markup, /action="\/tasks\/agent1\/edit"/);
+    assert.match(markup, /<option value="done" selected>/);
+    const after = await (await worker.fetch(request('/api/tasks/agent1'), { DB })).json();
+    assert.deepEqual(after, before);
+    assert.equal((await (await worker.fetch(request('/api/tasks'), { DB })).json()).total, 1);
+  } finally { DB.close(); }
 });

@@ -7,7 +7,7 @@ export function taskDTO(row) {
     status: row.status, createdAt: row.created_at, path: `/tasks/agent${row.number}` };
 }
 
-export function validateTask(input) {
+export function validateTask(input, currentStatus) {
   const errors = {};
   const values = {};
   for (const [key, label, min, max] of [
@@ -19,6 +19,10 @@ export function validateTask(input) {
   }
   values.priority = typeof input?.priority === 'string' ? input.priority : 'normal';
   if (!Object.hasOwn(priorities, values.priority)) errors.priority = 'Wybierz poprawny priorytet.';
+  if (currentStatus !== undefined) {
+    values.status = input?.status === undefined ? currentStatus : input.status;
+    if (typeof values.status !== 'string' || !Object.hasOwn(statuses, values.status)) errors.status = 'Wybierz poprawny status.';
+  }
   return { values, errors };
 }
 
@@ -32,6 +36,12 @@ export async function insertTask(db, values) {
 export async function findTask(db, id) {
   if (!/^agent[1-9]\d{0,14}$/.test(id)) return null;
   const row = await db.prepare('SELECT * FROM tasks WHERE number = ?').bind(Number(id.slice(5))).first();
+  return row ? taskDTO(row) : null;
+}
+
+export async function updateTask(db, task, values) {
+  const row = await db.prepare('UPDATE tasks SET title = ?, story = ?, acceptance = ?, service = ?, priority = ?, status = ? WHERE number = ? RETURNING *')
+    .bind(values.title, values.story, values.acceptance, values.service, values.priority, values.status, task.number).first();
   return row ? taskDTO(row) : null;
 }
 

@@ -1,4 +1,4 @@
-import { findTask, insertTask, listTasks, markdown, statuses, validateTask } from './tasks.js';
+import { findTask, insertTask, listTasks, markdown, statuses, updateTask, validateTask } from './tasks.js';
 import { detailView, errorView, listView, newView } from './views.js';
 
 const security = {
@@ -21,7 +21,16 @@ export default {
       if (path.startsWith('/assets/') && read) return env.ASSETS.fetch(request);
       if (path === '/' && read) return redirect('/tasks');
       if (path === '/tasks/new' && read) return html(newView());
-      if (path === '/tasks' || path === '/api/tasks') {
+      const edit = path.match(/^\/tasks\/(agent[1-9]\d{0,14})\/edit$/);
+      const apiEdit = request.method === 'PUT' && path.match(/^\/api\/tasks\/(agent[1-9]\d{0,14})$/);
+      let existing;
+      if (edit || apiEdit) {
+        existing = await findTask(env.DB, (edit || apiEdit)[1]);
+        if (!existing) return fail(api, 404, 'Nie znaleziono zgłoszenia.');
+        if (read) return html(newView(existing, {}, existing));
+        if (edit && request.method !== 'POST') return new Response(null, { status: 405, headers: { ...security, Allow: 'GET, HEAD, POST' } });
+      }
+      if (path === '/tasks' || path === '/api/tasks' || existing) {
         if (read) {
           const filters = { q: (url.searchParams.get('q') || '').trim(), status: url.searchParams.get('status') || '',
             limit: Number(url.searchParams.get('limit') ?? 50), offset: Number(url.searchParams.get('offset') ?? 0) };
@@ -31,7 +40,7 @@ export default {
           const result = await listTasks(env.DB, filters);
           return api ? json(result) : html(listView(result, filters));
         }
-        if (request.method === 'POST') {
+        if (request.method === 'POST' || apiEdit) {
           // Publiczny portal demo; odrzucamy próby wysłania formularza z innej witryny.
           const origin = request.headers.get('Origin');
           if ((origin && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') return fail(api, 403, 'Niedozwolone źródło żądania.');
@@ -58,10 +67,11 @@ export default {
           let input;
           try { input = api ? JSON.parse(text) : Object.fromEntries(new URLSearchParams(text)); }
           catch { return fail(api, 400, 'Niepoprawny JSON.'); }
-          const { values, errors } = validateTask(input);
-          if (Object.keys(errors).length) return api ? json({ error: 'Niepoprawne dane zgłoszenia.', fields: errors }, 422) : html(newView(values, errors), 422);
-          const task = await insertTask(env.DB, values);
-          return api ? json(task, 201, { Location: task.path }) : redirect(task.path);
+          const { values, errors } = validateTask(input, existing?.status);
+          if (Object.keys(errors).length) return api ? json({ error: 'Niepoprawne dane zgłoszenia.', fields: errors }, 422) : html(newView(values, errors, existing), 422);
+          const task = existing ? await updateTask(env.DB, existing, values) : await insertTask(env.DB, values);
+          if (!task) return fail(api, 404, 'Nie znaleziono zgłoszenia.');
+          return api ? json(task, existing ? 200 : 201, { Location: task.path }) : redirect(task.path);
         }
         return new Response(null, { status: 405, headers: { ...security, Allow: 'GET, HEAD, POST' } });
       }

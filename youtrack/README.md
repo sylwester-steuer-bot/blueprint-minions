@@ -28,6 +28,9 @@ która znika po zatrzymaniu procesu. Port można zmienić zmienną `PORT`.
 
 - Lista, wyszukiwanie po tytule, serwisie i ID, filtrowanie statusu i paginacja.
 - Formularz: tytuł, serwis, priorytet, user story oraz kryteria akceptacji.
+- Edycja istniejącego zgłoszenia i jego statusu przez przycisk „Edytuj zgłoszenie”.
+  Adres formularza: `/tasks/agent1/edit`. Zapis aktualizuje rekord bez zmiany ID,
+  daty utworzenia i adresu; anulowanie wraca do zgłoszenia bez zapisu.
 - Walidacja po stronie serwera i przeglądarki.
 - Nowe zadanie otrzymuje status `open` oraz identyfikator `agent{numer}`.
 - Numer nadaje baza przez `AUTOINCREMENT`, również przy równoczesnych żądaniach.
@@ -38,8 +41,8 @@ która znika po zatrzymaniu procesu. Port można zmienić zmienną `PORT`.
 - Dane w JSON i Markdown dla agenta.
 
 Portal jest demonstracyjny, bez logowania. Każdy, kto ma dostęp do hosta,
-może czytać i tworzyć zgłoszenia. Nie przechowuj tu sekretów ani danych klientów.
-Zmiana statusu, edycja i usuwanie zgłoszeń nie wchodzą w obecny zakres.
+może czytać, tworzyć i edytować zgłoszenia. Nie przechowuj tu sekretów ani danych klientów.
+Usuwanie zgłoszeń i historia zmian nie wchodzą w obecny zakres.
 
 ## Pobieranie zgłoszeń przez agenta
 
@@ -75,6 +78,15 @@ Opcjonalnie zadanie można utworzyć przez `POST /api/tasks` z
 ```
 
 Odpowiedź: `201`, pełny obiekt i nagłówek `Location: /tasks/agentN`.
+
+Edycja przez API: `PUT /api/tasks/agent1` z `Content-Type: application/json`.
+Wyślij komplet pól jak przy tworzeniu; dodatkowo możesz podać `status`:
+`open`, `in_progress` lub `done`. Pominięcie statusu zachowuje jego obecną wartość.
+Odpowiedź: `200`, zaktualizowany obiekt i nagłówek `Location`.
+ID, numer i data utworzenia pozostają niezmienne; pola te przesłane w JSON są ignorowane.
+Błędna edycja nie zmienia danych. Nowa treść jest od razu dostępna w HTML,
+JSON, Markdown i na liście; edycja nie zużywa kolejnego numeru zgłoszenia.
+
 Brak zadania: `404`. Błędne dane: `422` z obiektem `fields`. Niepoprawny JSON:
 `400`. Limit całego żądania: 64 KiB. API nie udostępnia CORS; agent serwerowy
 może pobierać treści bezpośrednio. Wysłanie formularza z innej witryny jest odrzucane.
@@ -130,9 +142,9 @@ node scripts/build.mjs
 ```
 
 Testy używają tego samego kodu Workera i migracji z lokalnym adapterem SQLite.
-Obejmują seed US-01, generowanie kolejnych ID, tworzenie przez formularz,
+Obejmują seed US-01, generowanie kolejnych ID, tworzenie i edycję przez formularz i API,
 JSON/Markdown/HTML, trwałość danych po ponownym otwarciu bazy, walidację,
-paginację, filtry i bezpieczne wyświetlanie treści.
+paginację, filtry, zachowanie ID i daty utworzenia oraz bezpieczne wyświetlanie treści.
 Nie zastępują testu wdrożenia na rzeczywistym Cloudflare D1.
 
 Przygotowanie portalu nie zmienia formularza szkody i nie realizuje US-01:
