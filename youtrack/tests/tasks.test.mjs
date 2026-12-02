@@ -7,7 +7,7 @@ import worker from '../src/worker.js';
 import { openDB } from '../scripts/local-db.mjs';
 
 const valid = { title: 'Przykładowe zgłoszenie', service: 'polaris-claims', story: 'Jako agent chcę utworzyć zgłoszenie, aby rozpocząć pracę.', acceptance: 'Zgłoszenie jest zapisane i ma własny adres.', priority: 'normal' };
-const request = (path, options) => new Request(`https://minion.e-steuer.eu${path}`, options);
+const request = (path, options) => new Request(`https://tasks.e-steuer.cloud${path}`, options);
 const post = (body, extra = {}) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
 
 test('US-01 jest dostępne jako HTML, JSON i Markdown, bez wykonywania JS', async () => {
@@ -45,7 +45,7 @@ test('formularz zapisuje dane i przekierowuje do stałego adresu, HTML jest esca
   const DB = openDB();
   try {
     const body = new URLSearchParams({ ...valid, title: '<script>alert(1)</script>', story: `${valid.story} <img src=x onerror=alert(1)>` });
-    const response = await worker.fetch(request('/tasks', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://minion.e-steuer.eu' }, body }), { DB });
+    const response = await worker.fetch(request('/tasks', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://tasks.e-steuer.cloud' }, body }), { DB });
     assert.equal(response.status, 303);
     assert.equal(response.headers.get('Location'), '/tasks/agent2');
     const html = await (await worker.fetch(request('/tasks/agent2'), { DB })).text();

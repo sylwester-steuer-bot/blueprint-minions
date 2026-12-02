@@ -3,6 +3,9 @@
 Prosty portal do tworzenia user stories i udostępniania ich agentowi.
 Nazwa katalogu `youtrack` jest umowna: to własna aplikacja, bez integracji z produktem JetBrains YouTrack.
 
+Portal opublikowany: https://tasks.e-steuer.cloud/tasks.
+US-01: https://tasks.e-steuer.cloud/tasks/agent1.
+
 ## Uruchomienie lokalne
 
 Wymagany Node.js 22.13+ (zalecany 24). Bez instalowania zależności:
@@ -40,13 +43,13 @@ Zmiana statusu, edycja i usuwanie zgłoszeń nie wchodzą w obecny zakres.
 
 ## Pobieranie zgłoszeń przez agenta
 
-Docelowe adresy po wdrożeniu:
+Adresy opublikowanego portalu:
 
 ```text
-GET https://minion.e-steuer.eu/tasks/agent1
-GET https://minion.e-steuer.eu/api/tasks/agent1
-GET https://minion.e-steuer.eu/api/tasks/agent1.md
-GET https://minion.e-steuer.eu/api/tasks?status=open&limit=50&offset=0
+GET https://tasks.e-steuer.cloud/tasks/agent1
+GET https://tasks.e-steuer.cloud/api/tasks/agent1
+GET https://tasks.e-steuer.cloud/api/tasks/agent1.md
+GET https://tasks.e-steuer.cloud/api/tasks?status=open&limit=50&offset=0
 ```
 
 Lista JSON zawiera `{ tasks, total, limit, offset }`. Dalsze strony pobieraj,
@@ -82,27 +85,26 @@ Backend działa jako Cloudflare Worker, zasoby jako Workers Static Assets,
 a zgłoszenia w D1. Lokalna baza nie jest kopiowana do Cloudflare.
 US-01 zostanie dodane do zdalnej bazy przez migrację `0001_tasks.sql`.
 
-Wymagane konto Cloudflare z aktywną strefą `e-steuer.eu`, uprawnieniami Workers,
-D1 i Custom Domains oraz dostępne npm/npx. W katalogu `youtrack`:
+Wymagane konto Cloudflare z aktywną strefą `e-steuer.cloud`, uprawnieniami Workers,
+D1 i Custom Domains oraz dostępne npm/npx. Baza `minion-tasks` jest już utworzona,
+jej identyfikator wpisano w `wrangler.jsonc`, a migracja z US-01 jest zastosowana.
+Nie twórz ponownie bazy podczas aktualizacji. W katalogu `youtrack`:
 
 ```powershell
 npx wrangler login
-npx wrangler d1 create minion-tasks
-```
-
-W `wrangler.jsonc` zastąp `REPLACE_WITH_D1_DATABASE_ID` rzeczywistym
-`database_id` zwróconym przez komendę. Ten identyfikator nie jest sekretem.
-Następnie:
-
-```powershell
 npx wrangler d1 migrations apply minion-tasks --remote
 npx wrangler deploy
 ```
 
 Wrangler wykonuje build przed publikacją. Custom Domain wskazuje cały host
-`minion.e-steuer.eu`; aplikacja obsługuje pod nim ścieżki `/tasks/...` i `/api/...`.
+`tasks.e-steuer.cloud`; aplikacja obsługuje pod nim ścieżki `/tasks/...` i `/api/...`.
 Sprawdź ewentualny konflikt istniejącego DNS przed pierwszym wdrożeniem.
 Konfiguracja wyłącza adresy `workers.dev` i preview. Nie zapisuj tokenów w Git.
+
+W środowisku bez npm/npx zamień `npx wrangler` na `pnpm dlx wrangler@4.170.0`.
+Przy odtwarzaniu projektu na innym koncie utwórz nową bazę komendą
+`wrangler d1 create minion-tasks` i zaktualizuj `account_id` oraz `database_id`.
+Identyfikatory zasobów nie są sekretami.
 
 Po publikacji sprawdź `/tasks/agent1`, odpowiadający mu JSON oraz utworzenie
 zadania przez UI. Migracje D1 są rejestrowane przez Wrangler; nie uruchamiaj

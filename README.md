@@ -7,6 +7,8 @@ Materiały i aplikacje do ćwiczeń z wykorzystania AI w SDLC.
 
 Repozytorium: [sylwester-steuer-bot/blueprint-minions](https://github.com/sylwester-steuer-bot/blueprint-minions).
 
-Docelowy adres formularza: https://minion.e-steuer.cloud.
+Formularz: https://minion.e-steuer.cloud.
 
-Docelowy adres pierwszego zgłoszenia: https://minion.e-steuer.eu/tasks/agent1.
+Portal zgłoszeń: https://tasks.e-steuer.cloud/tasks.
+
+Pierwsze zgłoszenie (US-01): https://tasks.e-steuer.cloud/tasks/agent1.

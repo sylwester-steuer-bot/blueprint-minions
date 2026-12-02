@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "polaris-claims",
+  "account_id": "3c110710de654d84e4c4e15468a90fa4",
   "compatibility_date": "2026-12-02",
   "workers_dev": false,
   "preview_urls": false,

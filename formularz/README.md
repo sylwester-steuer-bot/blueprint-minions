@@ -3,6 +3,8 @@
 Przykładowy portal agenta ubezpieczeniowego przygotowany do pracy domowej US-01.
 Celowy błąd dotyczy wyłącznie etykiety przycisku zgłoszenia szkody.
 
+Aplikacja opublikowana: https://minion.e-steuer.cloud.
+
 ## Uruchomienie lokalne
 
 W katalogu `formularz`, z Node.js 22 lub nowszym:
@@ -44,7 +46,7 @@ Po poprawnym wypełnieniu pojawia się komunikat demonstracyjny.
 Brak backendu, wywołań API, analityki i przechowywania zgłoszeń.
 Jedyny fetch pobiera statyczny słownik tłumaczeń. Używaj fikcyjnych danych.
 
-## Cloudflare — wdrożenie w kolejnym kroku
+## Cloudflare — ponowne wdrożenie
 
 Przygotowano `wrangler.jsonc` dla Cloudflare Workers Static Assets oraz domeny
 `minion.e-steuer.cloud`. Konfiguracja wyłącza adres `workers.dev` i adresy podglądu.
@@ -61,7 +63,9 @@ npx wrangler deploy
 Wrangler uruchamia build i publikuje `dist`. Przy pierwszym wdrożeniu tworzy
 Custom Domain; jeśli pod tą nazwą istnieje już rekord DNS lub inna usługa,
 należy najpierw sprawdzić konflikt. Nie wpisuj tokenów do repozytorium.
-Ten etap przygotowania nie publikuje aplikacji i nie zmienia DNS.
+Aplikacja jest wdrożona na Cloudflare; kolejne wywołanie deploy aktualizuje istniejącego Workera.
+
+W środowisku bez npm/npx można użyć `pnpm dlx wrangler@4.170.0 deploy`.
 
 Dokumentacja: [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 oraz [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
