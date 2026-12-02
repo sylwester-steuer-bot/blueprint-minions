@@ -1,0 +1,137 @@
+# Minion Desk — portal zgłoszeń
+
+Prosty portal do tworzenia user stories i udostępniania ich agentowi.
+Nazwa katalogu `youtrack` jest umowna: to własna aplikacja, bez integracji z produktem JetBrains YouTrack.
+
+## Uruchomienie lokalne
+
+Wymagany Node.js 22.13+ (zalecany 24). Bez instalowania zależności:
+
+```powershell
+cd youtrack
+node scripts/serve.mjs
+```
+
+- Lista: http://127.0.0.1:4180/tasks.
+- Nowe zgłoszenie: http://127.0.0.1:4180/tasks/new.
+- US-01: http://127.0.0.1:4180/tasks/agent1.
+
+Pierwsze uruchomienie tworzy lokalną bazę SQLite w `.local/tasks.sqlite` i dodaje
+US-01 jako `agent1`. Zgłoszenia przetrwają ponowne uruchomienie. `.local/` jest
+wykluczone z Git. Tryb `node scripts/serve.mjs --memory` używa bazy tymczasowej,
+która znika po zatrzymaniu procesu. Port można zmienić zmienną `PORT`.
+
+## Funkcje
+
+- Lista, wyszukiwanie po tytule, serwisie i ID, filtrowanie statusu i paginacja.
+- Formularz: tytuł, serwis, priorytet, user story oraz kryteria akceptacji.
+- Walidacja po stronie serwera i przeglądarki.
+- Nowe zadanie otrzymuje status `open` oraz identyfikator `agent{numer}`.
+- Numer nadaje baza przez `AUTOINCREMENT`, również przy równoczesnych żądaniach.
+  Identyfikatora nie można przesłać ani nadpisać przez klienta. Numery nie są
+  ponownie używane; ewentualne luki po usunięciu danych nie zmieniają istniejących ID.
+- Osobny, trwały adres zgłoszenia: `/tasks/agent1`.
+- Pełne strony renderowane na serwerze, formularz działa bez JavaScript.
+- Dane w JSON i Markdown dla agenta.
+
+Portal jest demonstracyjny, bez logowania. Każdy, kto ma dostęp do hosta,
+może czytać i tworzyć zgłoszenia. Nie przechowuj tu sekretów ani danych klientów.
+Zmiana statusu, edycja i usuwanie zgłoszeń nie wchodzą w obecny zakres.
+
+## Pobieranie zgłoszeń przez agenta
+
+Docelowe adresy po wdrożeniu:
+
+```text
+GET https://minion.e-steuer.eu/tasks/agent1
+GET https://minion.e-steuer.eu/api/tasks/agent1
+GET https://minion.e-steuer.eu/api/tasks/agent1.md
+GET https://minion.e-steuer.eu/api/tasks?status=open&limit=50&offset=0
+```
+
+Lista JSON zawiera `{ tasks, total, limit, offset }`. Dalsze strony pobieraj,
+zwiększając `offset` o `limit`. Maksymalny `limit` to 100, domyślny 50.
+Lista jest uporządkowana od najnowszego zgłoszenia. Parametr `q` filtruje wyniki.
+
+Obiekt zadania zawiera: `id`, `number`, `title`, `story`, `acceptance`, `service`,
+`priority`, `status`, `createdAt` i `path`. Statusy to `open`, `in_progress`, `done`;
+priorytety: `low`, `normal`, `high`. Daty w API są zapisane w UTC, interfejs pokazuje
+datę dla strefy Europe/Warsaw.
+
+Opcjonalnie zadanie można utworzyć przez `POST /api/tasks` z
+`Content-Type: application/json`:
+
+```json
+{
+  "title": "Tytuł nowego zgłoszenia",
+  "service": "polaris-claims",
+  "priority": "normal",
+  "story": "Jako agent chcę mieć jasno opisane zadanie, aby móc je zrealizować.",
+  "acceptance": "Opis zawiera mierzalne kryteria i kontekst zmiany."
+}
+```
+
+Odpowiedź: `201`, pełny obiekt i nagłówek `Location: /tasks/agentN`.
+Brak zadania: `404`. Błędne dane: `422` z obiektem `fields`. Niepoprawny JSON:
+`400`. Limit całego żądania: 64 KiB. API nie udostępnia CORS; agent serwerowy
+może pobierać treści bezpośrednio. Wysłanie formularza z innej witryny jest odrzucane.
+
+## Cloudflare — przygotowanie i publikacja
+
+Backend działa jako Cloudflare Worker, zasoby jako Workers Static Assets,
+a zgłoszenia w D1. Lokalna baza nie jest kopiowana do Cloudflare.
+US-01 zostanie dodane do zdalnej bazy przez migrację `0001_tasks.sql`.
+
+Wymagane konto Cloudflare z aktywną strefą `e-steuer.eu`, uprawnieniami Workers,
+D1 i Custom Domains oraz dostępne npm/npx. W katalogu `youtrack`:
+
+```powershell
+npx wrangler login
+npx wrangler d1 create minion-tasks
+```
+
+W `wrangler.jsonc` zastąp `REPLACE_WITH_D1_DATABASE_ID` rzeczywistym
+`database_id` zwróconym przez komendę. Ten identyfikator nie jest sekretem.
+Następnie:
+
+```powershell
+npx wrangler d1 migrations apply minion-tasks --remote
+npx wrangler deploy
+```
+
+Wrangler wykonuje build przed publikacją. Custom Domain wskazuje cały host
+`minion.e-steuer.eu`; aplikacja obsługuje pod nim ścieżki `/tasks/...` i `/api/...`.
+Sprawdź ewentualny konflikt istniejącego DNS przed pierwszym wdrożeniem.
+Konfiguracja wyłącza adresy `workers.dev` i preview. Nie zapisuj tokenów w Git.
+
+Po publikacji sprawdź `/tasks/agent1`, odpowiadający mu JSON oraz utworzenie
+zadania przez UI. Migracje D1 są rejestrowane przez Wrangler; nie uruchamiaj
+ponownie surowego pliku SQL na istniejącej bazie.
+
+Opcjonalny podgląd w rzeczywistym runtime Cloudflare przed publikacją:
+
+```powershell
+node scripts/build.mjs
+npx wrangler d1 migrations apply minion-tasks --local
+npx wrangler dev
+```
+
+Dokumentacja: [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/),
+[binding D1](https://developers.cloudflare.com/d1/worker-api/),
+[migracje D1](https://developers.cloudflare.com/d1/reference/migrations/).
+
+## Weryfikacja
+
+```powershell
+node --test tests/tasks.test.mjs
+node scripts/build.mjs
+```
+
+Testy używają tego samego kodu Workera i migracji z lokalnym adapterem SQLite.
+Obejmują seed US-01, generowanie kolejnych ID, tworzenie przez formularz,
+JSON/Markdown/HTML, trwałość danych po ponownym otwarciu bazy, walidację,
+paginację, filtry i bezpieczne wyświetlanie treści.
+Nie zastępują testu wdrożenia na rzeczywistym Cloudflare D1.
+
+Przygotowanie portalu nie zmienia formularza szkody i nie realizuje US-01:
+celowa literówka w `formularz/public/locales/pl.json` pozostaje na miejscu.
