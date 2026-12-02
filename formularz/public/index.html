@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Polaris — demonstracyjny portal agenta i formularz zgłoszenia szkody.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="light">
+    <title>Zgłoszenie szkody · Polaris</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Przejdź do formularza</a>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Polaris — strona główna"><span class="brand-icon" aria-hidden="true">✳</span> polaris<span class="brand-divider"></span><span class="brand-caption">Portal agenta</span></a>
+      <span class="demo-badge">Środowisko demonstracyjne</span>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Obszar portalu">
+        <p class="nav-label">OBSŁUGA KLIENTA</p>
+        <div class="nav-current"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg>Zgłoszenie szkody</div>
+        <div class="sidebar-note"><span class="small-brand">POLARIS CLAIMS</span><p>Prosta obsługa.<br>Spokojna głowa.</p></div>
+      </aside>
+      <main id="main">
+        <div class="breadcrumb">Portal agenta <span aria-hidden="true">/</span> Szkody <span aria-hidden="true">/</span> <span>Nowe zgłoszenie</span></div>
+        <div class="page-heading"><div><p class="eyebrow">ZGŁOSZENIE SZKODY</p><h1>Zadbajmy o kolejny krok.</h1><p class="intro">Wprowadź dane klienta i opisz zdarzenie, aby przygotować zgłoszenie.</p></div><span class="form-tag">Nowe zgłoszenie</span></div>
+        <div class="content-grid">
+          <form id="claim-form" class="form-card" aria-label="Formularz zgłoszenia szkody">
+            <div class="card-heading"><h2>Dane zgłoszenia</h2><p>Pola oznaczone <span class="required">*</span> są obowiązkowe.</p></div>
+            <fieldset>
+              <legend><span class="section-number" aria-hidden="true">01</span>Polisa i klient</legend>
+              <div class="fields two-columns">
+                <div class="field"><label for="policy-number">Numer polisy <span class="required">*</span></label><input id="policy-number" name="policyNumber" required maxlength="40" placeholder="np. POL/2026/001234" autocomplete="off"></div>
+                <div class="field"><label for="client-name">Imię i nazwisko klienta <span class="required">*</span></label><input id="client-name" name="clientName" required maxlength="100" placeholder="np. Jan Kowalski" autocomplete="name"></div>
+                <div class="field"><label for="email">Adres e-mail <span class="required">*</span></label><input id="email" name="email" type="email" required maxlength="254" placeholder="np. jan@example.com" autocomplete="email"></div>
+                <div class="field"><label for="phone">Telefon <span class="optional">(opcjonalnie)</span></label><input id="phone" name="phone" type="tel" maxlength="30" placeholder="np. +48 500 600 700" autocomplete="tel"></div>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend><span class="section-number" aria-hidden="true">02</span>Szczegóły zdarzenia</legend>
+              <div class="fields two-columns">
+                <div class="field"><label for="claim-type">Rodzaj szkody <span class="required">*</span></label><select id="claim-type" name="claimType" required><option value="">Wybierz rodzaj szkody</option><option value="motor">Komunikacyjna</option><option value="property">Majątkowa</option><option value="personal">Osobowa</option><option value="other">Inna</option></select></div>
+                <div class="field"><label for="incident-date">Data zdarzenia <span class="required">*</span></label><input id="incident-date" name="incidentDate" type="date" required aria-describedby="date-hint"><span id="date-hint" class="field-hint">Wybierz dzisiejszą lub wcześniejszą datę.</span></div>
+                <div class="field full-width"><label for="description">Opis zdarzenia <span class="required">*</span></label><textarea id="description" name="description" required minlength="20" maxlength="2000" rows="4" placeholder="Opisz, co się wydarzyło, gdzie doszło do zdarzenia i jakie są jego skutki." aria-describedby="description-hint"></textarea><div class="textarea-meta"><span id="description-hint">Minimum 20 znaków.</span><span id="description-count">0 / 2000</span></div></div>
+              </div>
+            </fieldset>
+            <div class="form-bottom"><p class="demo-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg>To wersja demo. Używaj wyłącznie fikcyjnych danych.</p><div id="form-status" class="form-status" role="status" aria-live="polite" tabindex="-1" hidden></div><div class="form-actions"><button class="button-secondary" type="reset">Wyczyść formularz</button><button class="button-primary" id="submit-claim" type="submit" data-i18n="claim.submit" disabled>Ładowanie…</button></div></div>
+          </form>
+          <aside class="help-column" aria-label="Wskazówki do zgłoszenia"><section class="help-card"><div class="help-symbol" aria-hidden="true">✳</div><h2>Dobre zgłoszenie<br>to dobry początek.</h2><p>Przed wypełnieniem formularza przygotuj kilka informacji.</p><ul><li><span aria-hidden="true">✓</span>Numer polisy klienta</li><li><span aria-hidden="true">✓</span>Datę i rodzaj zdarzenia</li><li><span aria-hidden="true">✓</span>Krótki opis powstałej szkody</li></ul></section><div class="privacy-note"><h3>Dane tylko na czas wypełniania</h3><p>Ten formularz służy do ćwiczeń. Dane nie są wysyłane do serwera ani zapisywane w przeglądarce.</p></div></aside>
+        </div>
+        <footer><span>© Polaris · Portal agenta</span><span>polaris-claims / demo</span></footer>
+      </main>
+    </div>
+    <noscript><p class="noscript">Włącz JavaScript, aby korzystać z formularza demonstracyjnego.</p></noscript>
+  </body>
+</html>

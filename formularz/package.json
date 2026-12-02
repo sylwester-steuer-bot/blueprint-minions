@@ -1,0 +1,14 @@
+{
+  "name": "polaris-claims",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Demonstracyjny formularz zgłoszenia szkody — materiał do US-01.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/serve.mjs",
+    "preview": "node scripts/serve.mjs --dist",
+    "check": "node --check public/app.js && node --check scripts/build.mjs && node --check scripts/serve.mjs"
+  },
+  "engines": { "node": ">=22" }
+}

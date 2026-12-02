@@ -1,0 +1,9 @@
+# Blueprint Minions
+
+Materiały i aplikacje do ćwiczeń z wykorzystania AI w SDLC.
+
+- `formularz/` — demonstracyjny portal agenta `polaris-claims`, przygotowany do US-01 z celową literówką w etykiecie przycisku zgłoszenia szkody. Instrukcje uruchomienia i wdrożenia znajdują się w [formularz/README.md](formularz/README.md).
+
+Repozytorium: [sylwester-steuer-bot/blueprint-minions](https://github.com/sylwester-steuer-bot/blueprint-minions).
+
+Docelowy adres formularza: https://minion.e-steuer.cloud.

@@ -1,0 +1,19 @@
+# Build outputs and local dependencies
+node_modules/
+dist/
+.wrangler/
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.aws/
+*.pem
+*.key
+
+# Local tools and operating system files
+.DS_Store
+Thumbs.db
+*.log
