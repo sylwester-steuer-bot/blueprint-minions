@@ -16,12 +16,22 @@ export function openDB(filename = ':memory:') {
       sqlite.exec('COMMIT');
     } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
   }
+  const execute = Symbol('execute');
   return {
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        const results = statements.map(statement => statement[execute]());
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+    },
     close() { sqlite.close(); },
     prepare(sql) {
       const statement = sqlite.prepare(sql);
       let params = [];
       return {
+        [execute]() { return { results: statement.all(...params), success: true }; },
         bind(...args) { params = args; return this; },
         async first() { return statement.get(...params) || null; },
         async all() { return { results: statement.all(...params), success: true }; }

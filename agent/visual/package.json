@@ -1,0 +1,9 @@
+{
+  "name": "blueprint-minion-visual",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@playwright/test": "1.65.2",
+    "blueprint-minions": "file:../.."
+  }
+}

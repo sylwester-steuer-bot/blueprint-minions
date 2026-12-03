@@ -49,7 +49,7 @@ test('migracja istniejącej bazy zachowuje dane i najwyższy przydzielony numer'
     const before = { ...legacy.prepare('SELECT * FROM tasks WHERE number = 1').get() };
     legacy.close();
     DB = openDB(file);
-    assert.deepEqual({ ...await DB.prepare('SELECT * FROM tasks WHERE number = 1').first() }, before);
+    assert.deepEqual({ ...await DB.prepare('SELECT * FROM tasks WHERE number = 1').first() }, { ...before, pull_request_url: '' });
     assert.equal((await (await worker.fetch(request('/api/tasks'), { DB })).json()).total, 1);
     const updated = await worker.fetch(request('/api/tasks/agent1', put({ ...valid, status: 'rejected' })), { DB });
     assert.equal(updated.status, 200);

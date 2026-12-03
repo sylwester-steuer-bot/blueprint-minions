@@ -25,7 +25,7 @@ export async function readRepairInput(request, api) {
 }
 export function repairDefaults(task) {
   const line = (label) => task.acceptance.match(new RegExp(`^[- ]*${label}: (.+)$`, 'mi'))?.[1]?.replace(/\.$/, '') || '';
-  return { location: line('Plik tłumaczeń'), incorrectText: line('Aktualna etykieta'), correctText: line('Oczekiwana etykieta') };
+  return { pageContext: line('Miejsce na stronie') || `${task.service} — ${task.title}`, incorrectText: line('Aktualna etykieta'), correctText: line('Oczekiwana etykieta') };
 }
 export async function latestRun(db, number) {
   const row = await db.prepare('SELECT * FROM minion_runs WHERE task_number = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(number).first();
@@ -35,20 +35,20 @@ export async function activeRun(db, number) {
   return db.prepare("SELECT id FROM minion_runs WHERE task_number = ? AND state IN ('queued', 'running')").bind(number).first();
 }
 export async function startRepair(task, input, env) {
-  if (!env.MINION) return { status: 503, error: 'Agent lokalny nie jest podłączony.' };
+  if (!env.MINION) return { status: 503, error: 'Agent nie jest podłączony.' };
   const token = env.MINION_OPERATOR_TOKEN || '';
   if (token.length < 32 || input.operatorToken !== token) return { status: 403, error: 'Nieprawidłowy klucz operatora.' };
   const config = env.MINION_CONFIG || defaultRepairConfig;
   let repair;
   try {
-    repair = validateRepair({ taskId: task.id, description: `${task.title}\n${task.story}\n${task.acceptance}`, location: input.location, incorrectText: input.incorrectText, correctText: input.correctText, repository: config.repository }, config);
+    repair = validateRepair({ taskId: task.id, description: `${task.title}\n${task.story}\n${task.acceptance}`, location: input.location, pageContext: input.pageContext, incorrectText: input.incorrectText, correctText: input.correctText, repository: config.repository }, config);
   } catch (error) { return { status: 422, error: error.message }; }
   if (!['open', 'in_progress', 'rejected'].includes(task.status)) return { status: 409, error: 'Zgłoszenie jest w weryfikacji lub zostało zamknięte. Najpierw zmień jego status.' };
   if (await activeRun(env.DB, task.number)) return { status: 409, error: 'Naprawa tego zgłoszenia już trwa.' };
   try {
     const health = await env.MINION.fetch(new Request('http://minion/health'));
-    if (!health.ok || !(await health.json()).ready) return { status: 503, error: 'Agent nie jest gotowy. Operator musi uzupełnić konfigurację lokalną.' };
-  } catch { return { status: 503, error: 'Agent lokalny jest niedostępny.' }; }
+    if (!health.ok || !(await health.json()).ready) return { status: 503, error: 'Agent nie jest gotowy. Operator musi uzupełnić konfigurację agenta.' };
+  } catch { return { status: 503, error: 'Agent jest niedostępny.' }; }
   const id = crypto.randomUUID();
   let row;
   try {

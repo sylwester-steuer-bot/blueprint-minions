@@ -4,19 +4,21 @@ export function command(binary, args, { cwd, env = process.env, timeout = 120000
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { cwd, env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const output = [];
+    const errors = [];
     let size = 0;
-    const collect = chunk => {
+    const collect = target => chunk => {
       size += chunk.length;
-      if (size <= 1000000) output.push(chunk);
+      if (size <= 1000000) target.push(chunk);
       else child.kill();
     };
-    child.stdout.on('data', collect); child.stderr.on('data', collect);
+    child.stdout.on('data', collect(output)); child.stderr.on('data', collect(errors));
     const timer = setTimeout(() => child.kill(), timeout);
     child.once('error', error => { clearTimeout(timer); reject(error); });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
       const text = Buffer.concat(output).toString('utf8');
-      if (code !== 0 || signal) reject(new Error(`${binary}: ${signal || code}\n${text.slice(-6000)}`));
+      const stderr = Buffer.concat(errors).toString('utf8');
+      if (code !== 0 || signal) reject(new Error(`${binary}: ${signal || code}\n${(text + stderr).slice(-6000)}`));
       else resolve(text);
     });
   });

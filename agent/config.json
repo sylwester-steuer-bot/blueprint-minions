@@ -4,8 +4,27 @@
   "sourceRoot": "formularz/public/",
   "maxAttempts": 2,
   "checks": [
-    { "name": "Składnia JavaScript", "command": ["node", "--check", "formularz/public/app.js"] },
-    { "name": "Budowanie aplikacji", "command": ["node", "formularz/scripts/build.mjs"] }
+    {
+      "name": "Składnia JavaScript",
+      "command": [
+        "node",
+        "--check",
+        "formularz/public/app.js"
+      ]
+    },
+    {
+      "name": "Budowanie aplikacji",
+      "command": [
+        "node",
+        "formularz/scripts/build.mjs"
+      ]
+    }
   ],
-  "visualCheck": null
+  "visualCheck": {
+    "name": "Regresja wizualna formularza (desktop/mobile)",
+    "command": [
+      "node",
+      "/opt/visual/check.mjs"
+    ]
+  }
 }

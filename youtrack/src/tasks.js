@@ -1,13 +1,15 @@
 export const priorities = { low: 'Niski', normal: 'Normalny', high: 'Wysoki' };
 export const statuses = { open: 'Otwarte', in_progress: 'W realizacji', code_review: 'Code Review', testing: 'Testy', done: 'Zamknięte', rejected: 'Odrzucone' };
 
+export const isPullRequestUrl = value => typeof value === 'string' && value.length <= 500 && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*$/.test(value);
+
 export function taskDTO(row) {
   return { id: `agent${row.number}`, number: row.number, title: row.title, story: row.story,
     acceptance: row.acceptance, service: row.service, priority: row.priority,
-    status: row.status, createdAt: row.created_at, path: `/tasks/agent${row.number}` };
+    status: row.status, pullRequestUrl: row.pull_request_url || '', createdAt: row.created_at, path: `/tasks/agent${row.number}` };
 }
 
-export function validateTask(input, currentStatus) {
+export function validateTask(input, currentStatus, currentPR = '') {
   const errors = {};
   const values = {};
   for (const [key, label, min, max] of [
@@ -23,13 +25,15 @@ export function validateTask(input, currentStatus) {
     values.status = input?.status === undefined ? currentStatus : input.status;
     if (typeof values.status !== 'string' || !Object.hasOwn(statuses, values.status)) errors.status = 'Wybierz poprawny status.';
   }
+  values.pullRequestUrl = input?.pullRequestUrl === undefined ? currentPR : typeof input.pullRequestUrl === 'string' ? input.pullRequestUrl.trim() : null;
+  if (values.pullRequestUrl !== '' && !isPullRequestUrl(values.pullRequestUrl)) errors.pullRequestUrl = 'Podaj adres GitHub Pull Request, np. https://github.com/wlasciciel/repo/pull/42.';
   return { values, errors };
 }
 
 export async function insertTask(db, values) {
   // Numer jest nadawany atomowo przez bazę. Klient nie wybiera identyfikatora.
-  const row = await db.prepare('INSERT INTO tasks (title, story, acceptance, service, priority) VALUES (?, ?, ?, ?, ?) RETURNING *')
-    .bind(values.title, values.story, values.acceptance, values.service, values.priority).first();
+  const row = await db.prepare('INSERT INTO tasks (title, story, acceptance, service, priority, pull_request_url) VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+    .bind(values.title, values.story, values.acceptance, values.service, values.priority, values.pullRequestUrl || '').first();
   return taskDTO(row);
 }
 
@@ -40,8 +44,8 @@ export async function findTask(db, id) {
 }
 
 export async function updateTask(db, task, values) {
-  const row = await db.prepare('UPDATE tasks SET title = ?, story = ?, acceptance = ?, service = ?, priority = ?, status = ? WHERE number = ? RETURNING *')
-    .bind(values.title, values.story, values.acceptance, values.service, values.priority, values.status, task.number).first();
+  const row = await db.prepare('UPDATE tasks SET title = ?, story = ?, acceptance = ?, service = ?, priority = ?, status = ?, pull_request_url = ? WHERE number = ? RETURNING *')
+    .bind(values.title, values.story, values.acceptance, values.service, values.priority, values.status, values.pullRequestUrl ?? task.pullRequestUrl ?? '', task.number).first();
   return row ? taskDTO(row) : null;
 }
 
@@ -60,5 +64,5 @@ export async function listTasks(db, { status = '', q = '', limit = 50, offset = 
 }
 
 export function markdown(task) {
-  return `# ${task.id}: ${task.title}\n\nSerwis: ${task.service}\nStatus: ${task.status}\nPriorytet: ${task.priority}\n\n## User story\n\n${task.story}\n\n## Kryteria akceptacji\n\n${task.acceptance}\n`;
+  return `# ${task.id}: ${task.title}\n\nSerwis: ${task.service}\nStatus: ${task.status}\nPriorytet: ${task.priority}\nPull Request: ${task.pullRequestUrl || 'Jeszcze nie wystawiono'}\n\n## User story\n\n${task.story}\n\n## Kryteria akceptacji\n\n${task.acceptance}\n`;
 }

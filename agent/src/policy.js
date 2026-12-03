@@ -1,18 +1,21 @@
 export function validateRepair(input, config) {
   if (!input || typeof input !== 'object') throw new Error('Niepoprawne dane naprawy.');
-  for (const [key, max] of [['taskId', 30], ['description', 22000], ['location', 240], ['incorrectText', 200], ['correctText', 200], ['repository', 160]]) {
+  for (const [key, max] of [['taskId', 30], ['description', 22000], ['incorrectText', 200], ['correctText', 200], ['repository', 160]]) {
     if (typeof input[key] !== 'string' || !input[key].trim() || input[key].length > max) throw new Error(`Niepoprawne pole: ${key}.`);
   }
   if (!/^agent[1-9]\d{0,14}$/.test(input.taskId)) throw new Error('Niepoprawny identyfikator zgłoszenia.');
   if (input.repository !== config.repository) throw new Error('Repozytorium nie jest dozwolone.');
-  const path = input.location;
+  if (input.location !== undefined && (typeof input.location !== 'string' || input.location.length > 240)) throw new Error('Niepoprawna lokalizacja w kodzie.');
+  if (input.pageContext !== undefined && (typeof input.pageContext !== 'string' || input.pageContext.length > 500 || /[\0]/.test(input.pageContext))) throw new Error('Niepoprawny opis miejsca na stronie.');
+  const pageContext = input.pageContext?.trim() || input.description.slice(0,500);
+  const path = input.location?.trim() || config.sourceRoot;
   if (!path.startsWith(config.sourceRoot) || path.includes('\\') || path.split('/').some(s => s === '..' || s === '.' || s.startsWith('.')) || /[\0\r\n]/.test(path)) throw new Error('Lokalizacja poza dozwolonym kodem aplikacji.');
   if (input.incorrectText === input.correctText || /[\r\n\0]/.test(input.incorrectText + input.correctText)) throw new Error('Naprawa musi dotyczyć pojedynczego tekstu, a nie bloku kodu.');
   // Mała zmiana tekstu, bez dodawania znaczników ani składni wykonywalnej.
   if (/[<>`{};\\]/.test(input.incorrectText + input.correctText)) throw new Error('Tekst zawiera niedozwoloną składnię kodu.');
   const ratio = Math.max(input.incorrectText.length, input.correctText.length);
   if (editDistance(input.incorrectText, input.correctText) > Math.max(3, Math.floor(ratio * 0.25))) throw new Error('Zmiana wykracza poza poprawę literówki.');
-  return { ...input, location: path };
+  return { ...input, location: path, pageContext };
 }
 
 export function editDistance(a, b) {
@@ -43,7 +46,7 @@ export function findCandidates(files, input, config) {
         if (prefix.lastIndexOf('<') > prefix.lastIndexOf('>') || prefix.lastIndexOf('<!--') > prefix.lastIndexOf('-->') || ['script', 'style'].some(tag => prefix.lastIndexOf(`<${tag}`) > prefix.lastIndexOf(`</${tag}`))) continue;
       }
       candidates.push({ path, occurrence: index, start, context: content.slice(Math.max(0, start - 180), Math.min(content.length, start + input.incorrectText.length + 180)) });
-      if (candidates.length > 40) throw new Error('Zbyt wiele wystąpień — zawęź lokalizację.');
+      if (candidates.length > 40) throw Object.assign(new Error('Zbyt wiele wystąpień — zawęź lokalizację.'), {code:'TOO_MANY_CANDIDATES'});
     }
   }
   return candidates;

@@ -50,7 +50,7 @@ form.addEventListener('submit', (event) => {
 updateDateLimit();
 
 try {
-  const response = await fetch('/locales/pl.json');
+  const response = await fetch(new URL('./locales/pl.json', import.meta.url), { cache: 'no-store' });
   if (!response.ok) throw new Error('Nie udało się wczytać tłumaczeń.');
   messages = await response.json();
   for (const element of document.querySelectorAll('[data-i18n]')) {

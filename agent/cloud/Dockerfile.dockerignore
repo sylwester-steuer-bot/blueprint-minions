@@ -1,0 +1,14 @@
+﻿**
+!agent/
+!agent/cloud/
+!agent/cloud/Dockerfile
+!agent/cloud/operation.mjs
+!agent/visual/
+!agent/visual/package.json
+!agent/visual/package-lock.json
+!agent/visual/playwright.config.mjs
+!agent/visual/check.mjs
+!agent/visual/serve.mjs
+!agent/visual/form.spec.mjs
+!agent/visual/baselines/
+!agent/visual/baselines/**

@@ -8,6 +8,8 @@ test('PR zawiera identyfikator, opis, pliki, weryfikację i oznaczenie AI; bez o
   const publish=githubPublisher({token:'test-token',repository:'owner/repo',baseBranch:'main',fetcher:async(url,options)=>{
     calls++;
     assert.equal(url,'https://api.github.com/repos/owner/repo/pulls');
+    assert.equal(options.headers['User-Agent'],'Blueprint-Minions');
+    assert.equal(options.redirect,'manual');
     const body=JSON.parse(options.body);
     assert.equal(body.base,'main');
     assert.equal(body.head,'minion/agent1-test');

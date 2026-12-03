@@ -1,0 +1,86 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blueprint-minions",
+  "main": "src/cloud-worker.js",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "none"
+  },
+  "build": {
+    "command": "node scripts/build.mjs"
+  },
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 3000
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "minion-tasks",
+      "database_id": "65d376f3-7fb9-4528-9ed3-01449af29c8d",
+      "migrations_dir": "youtrack/migrations"
+    }
+  ],
+  "vars": {
+    "MINION_AUTH_MODE": "public",
+    "LLM_PROVIDER": "gemini",
+    "MINION_PUBLISH_PR": "true",
+    "GEMINI_MODEL": "gemini-3.8-flash"
+  },
+  "account_id": "3c110710de654d84e4c4e15468a90fa4",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MINION_QUEUE",
+        "class_name": "MinionQueue"
+      },
+      {
+        "name": "MINION_SANDBOX",
+        "class_name": "MinionSandbox"
+      }
+    ]
+  },
+  "exports": {
+    "MinionQueue": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "MinionSandbox": {
+      "type": "durable-object",
+      "storage": "sqlite",
+      "container": "minion-sandbox"
+    }
+  },
+  "containers": [
+    {
+      "name": "minion-sandbox",
+      "class_name": "MinionSandbox",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "./agent/cloud/Dockerfile",
+          "build_context": "."
+        }
+      }
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "routes": [
+    {
+      "pattern": "minion.e-steuer.cloud",
+      "custom_domain": true
+    }
+  ]
+}

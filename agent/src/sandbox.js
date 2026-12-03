@@ -1,13 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, lstat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { command, minimalEnv } from './process.js';
+
+export function createBranchName(taskId) {
+  if (!/^agent[1-9]\d{0,14}$/.test(taskId)) throw new Error('Niepoprawny identyfikator zgłoszenia.');
+  return `minion/${taskId}-${randomUUID()}`;
+}
 
 export class DockerWorkspace {
   constructor({ root, repository, baseBranch, image, token, runId }) { Object.assign(this, { root, repository, baseBranch, image, token, runId }); }
   async prepare(taskId) {
     await mkdir(this.root, { recursive: true });
     this.directory = await mkdtemp(join(this.root, `${taskId}-`));
-    this.branch = `minion/${taskId}-${this.runId}`;
+    this.branch = createBranchName(taskId);
     this.gitEnv = { ...minimalEnv(), GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: '', GIT_CONFIG_KEY_1: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_1: `Authorization: Basic ${Buffer.from(`x-access-token:${this.token}`).toString('base64')}` };
     await command('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', 'clone', '--no-hardlinks', '--single-branch', '--branch', this.baseBranch, `https://github.com/${this.repository}.git`, this.directory], { env: this.gitEnv });
     await this.git(['checkout', '-b', this.branch]);
@@ -49,7 +55,7 @@ export class DockerWorkspace {
     try {
       const changed = (await this.git(['diff', '--name-only', '-z'])).split('\0').filter(Boolean).sort();
       if (JSON.stringify(changed) !== JSON.stringify([...edits.keys()].sort())) throw new Error('Diff zawiera niewłaściwy zakres plików.');
-      await this.git(['diff', '--check']);
+      await this.git(['-c', 'core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol', 'diff', '--check']);
       for (const [path, expected] of edits) if (await readFile(await this.safePath(path), 'utf8') !== expected) throw new Error('Plik różni się od zatwierdzonej zamiany tekstu.');
       results.push({ name: 'Zakres diff i obecność poprawnego tekstu', ok: true });
     } catch { results.push({ name: 'Zakres diff i obecność poprawnego tekstu', ok: false }); }
@@ -58,7 +64,7 @@ export class DockerWorkspace {
       try {
         // Repo jest montowane tylko do odczytu. Build pracuje na kopii w kontenerze.
         const script = 'import{cpSync}from"node:fs";import{spawnSync}from"node:child_process";cpSync("/source","/tmp/project",{recursive:true,filter:p=>!p.includes("/.git")});const [bin,...args]=JSON.parse(process.argv[1]);const r=spawnSync(bin,args,{cwd:"/tmp/project",stdio:"inherit",shell:false});process.exit(r.status??1);';
-        await command('docker', ['run', '--rm', '--name', container, '--network=none', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=128', '--memory=512m', '--cpus=1', '--read-only', '--user=1000:1000', '--tmpfs', '/tmp:rw,exec,size=268435456,mode=1777', '--mount', `type=bind,source=${this.directory},target=/source,readonly`, this.image, 'node', '-e', script, JSON.stringify(check.command)], { env: minimalEnv(), timeout: 120000 });
+        await command('docker', ['run', '--rm', '--name', container, '--network=none', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=256', '--memory=1g', '--cpus=1', '--read-only', '--user=1000:1000', '--tmpfs', '/tmp:rw,exec,size=536870912,mode=1777', '--mount', `type=bind,source=${this.directory},target=/source,readonly`, this.image, 'node', '-e', script, JSON.stringify(check.command)], { env: minimalEnv(), timeout: 120000 });
         results.push({ name: check.name, ok: true });
       } catch { results.push({ name: check.name, ok: false }); }
       finally { await command('docker', ['rm', '-f', container], { env: minimalEnv(), timeout: 10000 }).catch(() => {}); }

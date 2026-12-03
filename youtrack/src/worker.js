@@ -1,3 +1,6 @@
+import { publicAccessGate } from '../../src/public-access.js';
+import { sharedAccountGate } from '../../src/account-routes.js';
+import { authorizeOperator } from './operator-auth.js';
 import { findTask, insertTask, listTasks, markdown, statuses, updateTask, validateTask } from './tasks.js';
 import { detailView, errorView, listView, newView } from './views.js';
 import { activeRun, latestRun, readRepairInput, startRepair } from './minion.js';
@@ -20,6 +23,10 @@ export default {
     const api = path === '/api' || path.startsWith('/api/');
     const read = request.method === 'GET' || request.method === 'HEAD';
     try {
+      const publicResponse = publicAccessGate(request, env);
+      if (publicResponse) return publicResponse;
+      const accountResponse = await sharedAccountGate(request, env);
+      if (accountResponse) return accountResponse;
       if (path.startsWith('/assets/') && read) return env.ASSETS.fetch(request);
       if (path === '/' && read) return redirect('/tasks');
       if (path === '/tasks/new' && read) return html(newView());
@@ -29,14 +36,24 @@ export default {
         const task = await findTask(env.DB, repair ? repair[2] : runs[1]);
         if (!task) return fail(api, 404, 'Nie znaleziono zgłoszenia.');
         if (runs && read) return json({ run: await latestRun(env.DB, task.number) });
-        if (repair && read && !api) return html(repairView(task, { config: env.MINION_CONFIG, connected: Boolean(env.MINION) }));
+        const operator = await authorizeOperator(request, env);
+        if (!operator.authorized) return fail(api, 403, operator.error);
+        if (repair && read && !api) {
+          let health = env.MINION ? { ready: false } : undefined;
+          if (env.MINION) {
+            try { const response = await env.MINION.fetch(new Request('http://minion/health')); if (response.ok) health = await response.json(); }
+            catch { health = { ready: false }; }
+          }
+          return html(repairView(task, { config: env.MINION_CONFIG, connected: Boolean(env.MINION), health, automaticOperator: operator.automatic }));
+        }
         if (!repair || request.method !== 'POST') return new Response(null, { status: 405, headers: { ...security, Allow: runs ? 'GET, HEAD' : api ? 'POST' : 'GET, HEAD, POST' } });
         if ((request.headers.has('Origin') && request.headers.get('Origin') !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') return fail(api, 403, 'Niedozwolone źródło żądania.');
         let input;
         try { input = await readRepairInput(request, api); }
         catch { return fail(api, 400, 'Niepoprawne dane naprawy.'); }
+        if (operator.automatic) input.operatorToken = env.MINION_OPERATOR_TOKEN;
         const result = await startRepair(task, input, env);
-        if (result.error) return api ? json({ error: result.error }, result.status) : html(repairView(task, { config: env.MINION_CONFIG, values: input, error: result.error, connected: Boolean(env.MINION) }), result.status);
+        if (result.error) return api ? json({ error: result.error }, result.status) : html(repairView(task, { config: env.MINION_CONFIG, values: input, error: result.error, connected: Boolean(env.MINION), automaticOperator: operator.automatic }), result.status);
         return api ? json({ runId: result.id, path: task.path }, 202) : redirect(task.path);
       }
       const edit = path.match(/^\/tasks\/(agent[1-9]\d{0,14})\/edit$/);
@@ -86,7 +103,7 @@ export default {
           let input;
           try { input = api ? JSON.parse(text) : Object.fromEntries(new URLSearchParams(text)); }
           catch { return fail(api, 400, 'Niepoprawny JSON.'); }
-          const { values, errors } = validateTask(input, existing?.status);
+          const { values, errors } = validateTask(input, existing?.status, existing?.pullRequestUrl);
           if (Object.keys(errors).length) return api ? json({ error: 'Niepoprawne dane zgłoszenia.', fields: errors }, 422) : html(newView(values, errors, existing), 422);
           const task = existing ? await updateTask(env.DB, existing, values) : await insertTask(env.DB, values);
           if (!task) return fail(api, 404, 'Nie znaleziono zgłoszenia.');

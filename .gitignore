@@ -17,3 +17,6 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# Wspólne lokalne dane narzędzi
+.local/

@@ -13,7 +13,7 @@ tabelę przebiegów przez migrację `0003_minion_runs.sql`.
 
 ## Uruchomienie lokalne
 
-Wymagany Node.js 22.13+ (zalecany 24). Bez instalowania zależności:
+Wymagany Node.js 22.13+ (zalecany 24). Najpierw wykonaj `npm ci` w głównym katalogu repozytorium (wymagane do weryfikacji autoryzacji). Następnie:
 
 ```powershell
 cd youtrack

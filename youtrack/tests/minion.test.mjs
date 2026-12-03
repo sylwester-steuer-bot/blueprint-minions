@@ -18,7 +18,9 @@ test('przycisk i formularz przekazują znane dane z US-01, bez ujawniania klucza
     const detail=await (await worker.fetch(req('/tasks/agent1'),{DB})).text();
     assert.ok(detail.includes('href="/tasks/agent1/repair">Napraw z AI'));
     const form=await (await worker.fetch(req('/tasks/agent1/repair'),{DB})).text();
-    assert.ok(form.includes('value="formularz/public/locales/pl.json"'));
+    assert.ok(form.includes('name="pageContext"'));
+    assert.ok(!form.includes('name="location"'));
+    assert.ok(form.includes('Agent sam znajdzie plik'));
     assert.ok(form.includes('value="Zgłoś szkodęę"'));
     assert.ok(form.includes('name="operatorToken" type="password"'));
     assert.ok(form.includes('disabled'));
@@ -80,7 +82,7 @@ test('lokalny dispatcher zapisuje raport i PR, zmienia status na Code Review',as
   const DB=openDB();
   let release;
   const gate=new Promise(resolve=>{release=resolve;});
-  const MINION=await createLocalMinion(DB,{env:{MINION_OPERATOR_TOKEN:token},checkReady:async()=>true,executeRepair:async(input,{onProgress})=>{
+  const MINION=await createLocalMinion(DB,{env:{MINION_OPERATOR_TOKEN:token,OPENAI_API_KEY:'test-key'},checkReady:async()=>true,executeRepair:async(input,{onProgress})=>{
     assert.equal(input.taskId,'agent1');
     await onProgress('Weryfikacja poprawki');
     await gate;
@@ -93,6 +95,7 @@ test('lokalny dispatcher zapisuje raport i PR, zmienia status na Code Review',as
     release();
     await MINION.idle();
     assert.equal((await task(DB)).status,'code_review');
+    assert.equal((await task(DB)).pullRequestUrl,'https://github.com/sylwester-steuer-bot/blueprint-minions/pull/42');
     assert.equal((await getRun(DB)).run.state,'succeeded');
     const html=await (await worker.fetch(req('/tasks/agent1'),{DB})).text();
     assert.ok(html.includes('Otwórz Pull Request'));
