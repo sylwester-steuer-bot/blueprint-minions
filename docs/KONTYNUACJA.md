@@ -4,6 +4,10 @@ Aktualizacja: **3 grudnia 2026 r.** To techniczne podsumowanie ustaleń rozmowy,
 a nie pełny zapis czatu. Ma umożliwić kontynuację bez dostępu do poprzedniego wątku.
 Szczegóły: [ARCHITEKTURA.md](ARCHITEKTURA.md), [instrukcja agenta](../agent/README.md).
 
+Pierwotny blueprint z usuniętego `agent/SKILL.ms` przywrócono jako
+[agent/AGENT.md](../agent/AGENT.md), z zachowaniem oryginalnej treści.
+Aktualny opis implementacji pozostaje w `agent/SKILL.md`.
+
 Specyfikacja biznesowa utworzenia formularza (US-FORM-01, kryteria akceptacji
 i przypadki użycia): [formularz zgłoszenia szkody](../specyfikacja/formularz_zgloszenia_szkody.md).
 Zgodnie z korektą użytkownika specyfikacja opisuje wymagania docelowego systemu
