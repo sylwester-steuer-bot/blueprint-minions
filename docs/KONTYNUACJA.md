@@ -4,6 +4,14 @@ Aktualizacja: **3 grudnia 2026 r.** To techniczne podsumowanie ustaleń rozmowy,
 a nie pełny zapis czatu. Ma umożliwić kontynuację bez dostępu do poprzedniego wątku.
 Szczegóły: [ARCHITEKTURA.md](ARCHITEKTURA.md), [instrukcja agenta](../agent/README.md).
 
+Specyfikacja biznesowa utworzenia formularza (US-FORM-01, kryteria akceptacji
+i przypadki użycia): [formularz zgłoszenia szkody](../specyfikacja/formularz_zgłoszenia_szkody.md).
+Zgodnie z korektą użytkownika specyfikacja opisuje wymagania docelowego systemu
+produkcyjnego: trwałą rejestrację szkody, numer sprawy, uprawnienia i obsługę
+błędów. Jest podstawą do implementacji, a nie odzwierciedleniem ograniczeń
+obecnego formularza. Zmiana dokumentu nie oznacza realizacji US-01 ani wdrożenia
+produkcyjnej obsługi szkód. Założenia wymagające potwierdzenia są w sekcji 6 specyfikacji.
+
 
 
 
